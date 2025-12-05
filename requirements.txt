@@ -1,0 +1,1 @@
+Flask==3.0.0Flask-SQLAlchemy==3.1.1gunicorn==21.2.0

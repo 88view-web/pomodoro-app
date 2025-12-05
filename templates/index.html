@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-bs-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專注番茄鐘 & 待辦事項</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <style>
+        /* 定義 CSS 變數 */
+        :root {
+            --app-bg: #f4f6f8;
+            --card-bg: #ffffff;
+            --card-shadow: rgba(0,0,0,0.08);
+            --text-main: #333333;
+            --text-muted: #6c757d;
+            --border-color: #f1f3f5;
+            --hover-bg: #f8f9fa;
+            --section-bg: #f8f9fa; /* 設定區塊背景 */
+            --input-bg: #ffffff;
+            --input-border: #dee2e6;
+            
+            --badge-bg: #fff5f5;
+            --badge-text: #e03131;
+            
+            --ghost-bg: #e9ecef;
+            --handle-color: #dee2e6;
+        }
+
+        [data-bs-theme="dark"] {
+            --app-bg: #121212;
+            --card-bg: #1e1e1e;
+            --card-shadow: rgba(0,0,0,0.5);
+            
+            /* 提升文字亮度以增加對比 */
+            --text-main: #ffffff; 
+            --text-muted: #ced4da; 
+            
+            --border-color: #373b3e;
+            --hover-bg: #2c2c2c;
+            --section-bg: #2b3035; /* 深色模式下的設定區塊背景 */
+            --input-bg: #2b2b2b;
+            --input-border: #495057;
+
+            --badge-bg: #4a1b1f;
+            --badge-text: #ff8787;
+
+            --ghost-bg: #343a40;
+            --handle-color: #6c757d;
+        }
+
+        body {
+            background-color: var(--app-bg);
+            font-family: 'Noto Sans TC', sans-serif;
+            color: var(--text-main);
+            transition: background-color 0.3s, color 0.3s;
+        }
+
+        .app-container {
+            max-width: 900px;
+            margin: 40px auto;
+            padding: 20px;
+        }
+
+        /* 卡片共用樣式 */
+        .timer-card, .task-card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px var(--card-shadow);
+            border: none;
+            transition: background-color 0.3s, box-shadow 0.3s;
+        }
+
+        .timer-card {
+            text-align: center;
+            padding: 40px 20px;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .task-card {
+            overflow: hidden;
+        }
+
+        .top-actions {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            gap: 10px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 5px;
+            line-height: 1;
+            transition: color 0.2s, transform 0.2s;
+        }
+        .icon-btn:hover {
+            color: var(--text-main);
+            transform: scale(1.1);
+        }
+
+        .timer-display {
+            font-size: 5.5rem;
+            font-weight: 700;
+            color: #d9534f;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.1;
+            transition: color 0.3s;
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+
+        .current-task-label {
+            font-size: 1.1rem;
+            color: var(--text-muted);
+            margin: 15px 0;
+            min-height: 1.8rem;
+        }
+
+        .btn-control {
+            width: 80px;
+            margin: 0 5px;
+            border-radius: 50px;
+            padding: 8px 0;
+        }
+
+        /* --- 深色模式按鈕修正 --- */
+        
+        /* 修正「重置」按鈕：在深色模式下，原本的 outline-dark (黑色) 會看不見，強制轉為淺色 */
+        [data-bs-theme="dark"] .btn-outline-dark {
+            color: #f8f9fa;
+            border-color: #f8f9fa;
+        }
+        [data-bs-theme="dark"] .btn-outline-dark:hover {
+            background-color: #f8f9fa;
+            color: #212529;
+        }
+
+        /* 修正「暫停」按鈕：增加深色模式下的亮度 */
+        [data-bs-theme="dark"] .btn-outline-secondary {
+            color: #adb5bd;
+            border-color: #adb5bd;
+        }
+        [data-bs-theme="dark"] .btn-outline-secondary:hover {
+            background-color: #adb5bd;
+            color: #000;
+        }
+
+        .timer-presets {
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .btn-preset {
+            font-size: 0.9rem;
+            border-radius: 20px;
+            padding: 8px 16px;
+            border: none;
+            color: white;
+            transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            
+            /* 關鍵修正：增加文字陰影，確保在黃色或亮色背景按鈕上，白色文字依然清晰 */
+            text-shadow: 0 1px 3px rgba(0,0,0,0.4);
+            font-weight: 500;
+        }
+        .btn-preset:hover {
+            opacity: 0.95;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+
+        .custom-time-input {
+            width: 80px;
+            text-align: center;
+            border: 1px solid var(--input-border);
+            border-radius: 8px;
+            padding: 4px;
+            font-size: 0.9rem;
+            margin-left: 5px;
+            background-color: var(--input-bg);
+            color: var(--text-main);
+        }
+
+        .task-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .task-item {
+            display: flex;
+            align-items: center;
+            padding: 18px 25px;
+            border-bottom: 1px solid var(--border-color);
+            transition: background 0.2s;
+            background: var(--card-bg);
+            color: var(--text-main);
+        }
+
+        .task-item:last-child {
+            border-bottom: none;
+        }
+
+        .task-item:hover {
+            background-color: var(--hover-bg);
+        }
+
+        .sortable-ghost {
+            opacity: 0.4;
+            background-color: var(--ghost-bg);
+        }
+
+        .drag-handle {
+            cursor: grab;
+            color: var(--handle-color);
+            margin-right: 15px;
+            padding: 5px;
+            display: flex;
+            align-items: center;
+        }
+        .drag-handle:hover {
+            color: var(--text-muted);
+        }
+
+        .task-item.completed .task-title {
+            text-decoration: line-through;
+            color: var(--text-muted);
+        }
+
+        .task-title {
+            flex-grow: 1;
+            margin-left: 10px;
+            font-size: 1.05rem;
+            font-weight: 500;
+        }
+
+        .pomodoro-badge {
+            background-color: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            margin-right: 12px;
+            display: flex;
+            align-items: center;
+            font-weight: 500;
+        }
+
+        .btn-focus {
+            margin-right: 5px;
+            border-color: #fa5252;
+            color: #fa5252;
+            border-radius: 8px;
+        }
+        .btn-focus:hover {
+            background-color: #fa5252;
+            color: white;
+        }
+
+        .form-check-input {
+            width: 1.3em;
+            height: 1.3em;
+            cursor: pointer;
+        }
+        .form-check-input:checked {
+            background-color: #40c057;
+            border-color: #40c057;
+        }
+
+        /* 統一背景色類別，自動適應主題 */
+        .settings-bg {
+            background-color: var(--section-bg);
+            padding: 1rem;
+            border-radius: 0.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .bg-light-input-area {
+            background-color: var(--hover-bg) !important; 
+            border-bottom: 1px solid var(--border-color) !important;
+        }
+
+        .settings-section-title {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 15px;
+            margin-top: 25px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 8px;
+        }
+        .settings-section-title:first-child {
+            margin-top: 0;
+        }
+        
+        .preset-editor-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px dashed var(--border-color);
+        }
+        .preset-editor-row:last-child {
+            border-bottom: none;
+        }
+        .color-picker-wrapper {
+            width: 50px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container app-container">
+    <div class="row">
+        <!-- 左側：計時器 -->
+        <div class="col-md-5 mb-4">
+            <div class="timer-card sticky-top" style="top: 20px; z-index: 100;">
+                
+                <!-- 右上角按鈕區 -->
+                <div class="top-actions">
+                    <button class="icon-btn" id="theme-toggle" title="切換深色/淺色模式">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-moon-fill" viewBox="0 0 16 16" id="theme-icon">
+                            <path d="M6 .278a.768.768 0 0 1 .08.858 7.208 7.208 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277.527 0 1.04-.055 1.533-.16a.787.787 0 0 1 .81.316.733.733 0 0 1-.031.893A8.349 8.349 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.752.752 0 0 1 6 .278z"/>
+                        </svg>
+                    </button>
+                    
+                    <button class="icon-btn" type="button" data-bs-toggle="modal" data-bs-target="#settingsModal" title="設定">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" class="bi bi-three-dots-vertical" viewBox="0 0 16 16">
+                            <path d="M9.5 13a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0zm0-5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0z"/>
+                        </svg>
+                    </button>
+                </div>
+
+                <h4 class="text-uppercase text-muted mb-4" style="font-size: 0.9rem; letter-spacing: 2px;">Pomodoro Timer</h4>
+                
+                <!-- 按鈕區 -->
+                <div class="timer-presets">
+                    {% for preset in presets %}
+                    <button class="btn-preset" 
+                            style="background-color: {{ preset.color }};"
+                            onclick="manualSetTime({{ preset.duration }}, '{{ 'break' if preset.is_break else 'focus' }}', '{{ preset.color }}', '{{ preset.name }}')">
+                        {{ preset.name }} ({{ preset.duration }})
+                    </button>
+                    {% endfor %}
+                </div>
+                
+                <div class="mb-3 d-flex justify-content-center align-items-center">
+                    <span class="text-muted" style="font-size: 0.85rem;">自訂:</span>
+                    <input type="number" id="custom-minutes" class="custom-time-input mx-2" value="25" min="1" max="120" onchange="setCustomTime()">
+                    <span class="text-muted" style="font-size: 0.85rem;">分鐘</span>
+                </div>
+
+                <div id="current-task-display" class="current-task-label">
+                    <span class="badge bg-light text-dark fw-normal border">尚未選擇任務</span>
+                </div>
+
+                <div class="mb-2 text-muted" style="font-size: 0.85rem;">
+                    本輪已完成: <span id="cycle-count" class="fw-bold text-body">0</span> / <span id="cycle-total">4</span>
+                </div>
+
+                <!-- 計時器顯示 -->
+                <div class="timer-display" id="timer">--:--</div>
+                
+                <div class="mt-4">
+                    <button id="btn-start" class="btn btn-danger btn-control">開始</button>
+                    <button id="btn-pause" class="btn btn-secondary btn-control" disabled>暫停</button>
+                    <button id="btn-reset" class="btn btn-dark btn-control">重置</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右側：待辦清單 -->
+        <div class="col-md-7">
+            <div class="task-card">
+                <div class="p-4 bg-light-input-area">
+                    <form action="/tasks" method="POST" class="d-flex">
+                        <input type="text" name="title" class="form-control me-2 py-2" placeholder="新增一個待辦事項..." required autocomplete="off">
+                        <button type="submit" class="btn btn-danger px-4">新增</button>
+                    </form>
+                </div>
+
+                <ul class="task-list" id="sortable-list">
+                    {% for task in tasks %}
+                    <li class="task-item {{ 'completed' if task.status else '' }}" data-id="{{ task.id }}">
+                        <div class="drag-handle" title="拖曳排序">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="bi bi-grip-vertical" viewBox="0 0 16 16">
+                                <path d="M7 2a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 5a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0zM7 14a1 1 0 1 1-2 0 1 1 0 0 1 2 0zm3 0a1 1 0 1 1-2 0 1 1 0 0 1 2 0z"/>
+                            </svg>
+                        </div>
+
+                        <div class="form-check me-2">
+                            <input class="form-check-input" type="checkbox" 
+                                   onchange="toggleTask({{ task.id }}, this.checked)"
+                                   {% if task.status %}checked{% endif %}>
+                        </div>
+                        
+                        <span class="task-title">{{ task.title }}</span>
+
+                        <div class="pomodoro-badge" title="已完成番茄鐘數">
+                            <span class="pomodoro-icon">🍅</span> 
+                            <span id="pomodoro-count-{{ task.id }}">{{ task.pomodoros }}</span>
+                        </div>
+
+                        <button class="btn btn-sm btn-outline-danger btn-focus" 
+                                onclick="setFocusTask({{ task.id }}, '{{ task.title }}')">
+                            專注
+                        </button>
+                        
+                        <a href="/tasks/{{ task.id }}/delete" class="btn btn-sm text-secondary ms-2" onclick="return confirmDelete()" title="刪除">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="currentColor" class="bi bi-trash" viewBox="0 0 16 16">
+                                <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5Zm2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5Zm3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0V6Z"/>
+                                <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1v1ZM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4H4.118ZM2.5 3h11V2h-11v1Z"/>
+                            </svg>
+                        </a>
+                    </li>
+                    {% else %}
+                    <li class="p-5 text-center text-muted no-task-msg">
+                        <p class="mb-0">目前沒有待辦事項，開始建立一個吧！🚀</p>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 設定 Modal -->
+<div class="modal fade" id="settingsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header border-bottom-0 pb-0">
+                <h5 class="modal-title fw-bold">⚙️ 設定 (Settings)</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-0">
+                
+                <form action="/presets/update" method="POST">
+                    <div class="settings-section-title">🎨 自訂時間按鈕</div>
+                    <!-- 使用 settings-bg 取代 bg-light-subtle 確保主題切換正確 -->
+                    <div class="settings-bg mb-3">
+                        <div class="row g-2 mb-2 text-muted small fw-bold px-1">
+                            <div class="col">名稱</div>
+                            <div class="col-2" style="min-width: 80px;">分鐘</div>
+                            <div class="col-2">類型</div>
+                            <div class="col-1">顏色</div>
+                        </div>
+                        {% for preset in presets %}
+                        <div class="preset-editor-row">
+                            <input type="hidden" name="preset_id_{{ loop.index }}" value="{{ preset.id }}">
+                            
+                            <div class="col">
+                                <input type="text" name="name_{{ preset.id }}" class="form-control form-control-sm border-0" value="{{ preset.name }}" required placeholder="名稱">
+                            </div>
+                            
+                            <div class="col-2" style="min-width: 80px;">
+                                <input type="number" name="duration_{{ preset.id }}" class="form-control form-control-sm border-0 text-center" value="{{ preset.duration }}" min="1" required>
+                            </div>
+
+                            <div class="col-2">
+                                <select name="type_{{ preset.id }}" class="form-select form-select-sm border-0">
+                                    <option value="focus" {% if not preset.is_break %}selected{% endif %}>專注</option>
+                                    <option value="break" {% if preset.is_break %}selected{% endif %}>休息</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-1 d-flex justify-content-center">
+                                <input type="color" name="color_{{ preset.id }}" class="form-control form-control-color form-control-sm border-0 bg-transparent p-0" value="{{ preset.color }}" title="選擇顏色">
+                            </div>
+                        </div>
+                        {% endfor %}
+                        <div class="text-end mt-2">
+                             <button type="submit" class="btn btn-sm btn-primary px-3">儲存按鈕設定</button>
+                        </div>
+                    </div>
+                </form>
+
+                <div class="settings-section-title">🔄 循環自動化設定</div>
+                <div class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">長休息循環 (N 次後)</label>
+                        <input type="number" id="setting-long-interval" class="form-control" value="4" min="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">長休息時間 (分鐘)</label>
+                        <input type="number" id="setting-long-duration" class="form-control" value="20" min="1">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small text-muted mb-1">短休息時間 (分鐘)</label>
+                        <input type="number" id="setting-short-duration" class="form-control" value="5" min="1">
+                    </div>
+                </div>
+
+                <div class="settings-section-title">🛠️ 開發與測試工具</div>
+                <div class="d-flex align-items-center justify-content-between settings-bg">
+                    <div class="form-check form-switch mb-0">
+                        <input class="form-check-input" type="checkbox" id="turbo-mode">
+                        <label class="form-check-label fw-bold small" for="turbo-mode">⚡ Turbo Mode (100x 速)</label>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <form action="/debug/seed" method="POST" class="d-inline">
+                            <button type="submit" class="btn btn-sm btn-outline-secondary">生成測試資料</button>
+                        </form>
+                        <form action="/debug/reset" method="POST" class="d-inline" onsubmit="return confirm('確定要清空所有資料嗎？');">
+                            <button type="submit" class="btn btn-sm btn-outline-danger">清空資料庫</button>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer border-top-0 pt-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">關閉</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 休息提示 Modal -->
+<div class="modal fade" id="breakModal" tabindex="-1" data-bs-backdrop="static" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow">
+      <div class="modal-header bg-success text-white border-0">
+        <h5 class="modal-title fw-bold">🎉 階段完成！</h5>
+      </div>
+      <div class="modal-body text-center py-5">
+        <h4 class="mb-3 text-secondary" id="motivational-message">做得好！工作階段已結束。</h4>
+        <div class="card bg-light-subtle border-0 p-4 mt-4">
+            <p class="mb-2 text-muted text-uppercase small fw-bold">即將進入</p>
+            <h2 class="fw-bold text-success mb-2" id="next-break-type">短休息</h2>
+            <div class="display-6 fw-bold"><span id="next-break-time">5</span> <span class="fs-4 text-muted">分鐘</span></div>
+        </div>
+      </div>
+      <div class="modal-footer justify-content-center border-0 pb-4">
+        <button type="button" class="btn btn-link text-secondary text-decoration-none me-3" data-bs-dismiss="modal" onclick="skipBreak()">跳過休息</button>
+        <button type="button" class="btn btn-success btn-lg px-5 rounded-pill shadow-sm" onclick="confirmStartBreak()">開始休息</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="infoModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="infoModalTitle">提示</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center py-4" id="infoModalBody">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-bs-dismiss="modal">確定</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+    const SERVER_PRESETS = [
+        {% for preset in presets %}
+        {
+            duration: {{ preset.duration }},
+            color: '{{ preset.color }}',
+            isBreak: {{ 'true' if preset.is_break else 'false' }},
+            name: '{{ preset.name }}'
+        },
+        {% endfor %}
+    ];
+    const INITIAL_PRESET = SERVER_PRESETS.length > 0 ? SERVER_PRESETS[0] : {duration: 25, color: '#dc3545', isBreak: false};
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // --- 深色模式邏輯 ---
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const themeIcon = document.getElementById('theme-icon');
+        const htmlElement = document.documentElement;
+        
+        const moonIcon = '<path d="M6 .278a.768.768 0 0 1 .08.858 7.208 7.208 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277.527 0 1.04-.055 1.533-.16a.787.787 0 0 1 .81.316.733.733 0 0 1-.031.893A8.349 8.349 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.752.752 0 0 1 6 .278z"/>';
+        const sunIcon = '<path d="M8 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm0 1a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM8 0a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 0zm0 13a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-1 0v-2A.5.5 0 0 1 8 13zm8-5a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2a.5.5 0 0 1 .5.5zM3 8a.5.5 0 0 1-.5.5h-2a.5.5 0 0 1 0-1h2A.5.5 0 0 1 3 8zm10.657-5.657a.5.5 0 0 1 0 .707l-1.414 1.415a.5.5 0 1 1-.707-.708l1.414-1.414a.5.5 0 0 1 .707 0zm-9.193 9.193a.5.5 0 0 1 0 .707L3.05 13.657a.5.5 0 0 1-.707-.707l1.414-1.414a.5.5 0 0 1 .707 0zm9.193 2.121a.5.5 0 0 1-.707 0l-1.414-1.414a.5.5 0 0 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .707zM4.464 4.465a.5.5 0 0 1-.707 0L2.343 3.05a.5.5 0 1 1 .707-.707l1.414 1.414a.5.5 0 0 1 0 .708z"/>';
+
+        const savedTheme = localStorage.getItem('theme');
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        
+        let currentTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
+        
+        function applyTheme(theme) {
+            htmlElement.setAttribute('data-bs-theme', theme);
+            themeIcon.innerHTML = theme === 'dark' ? sunIcon : moonIcon;
+            themeToggleBtn.setAttribute('title', theme === 'dark' ? '切換至淺色模式' : '切換至深色模式');
+        }
+        
+        applyTheme(currentTheme);
+
+        themeToggleBtn.addEventListener('click', () => {
+            currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+            localStorage.setItem('theme', currentTheme);
+            applyTheme(currentTheme);
+        });
+
+        // --- 核心邏輯 ---
+        
+        let timerInterval = null;
+        let defaultTime = INITIAL_PRESET.duration * 60; 
+        let timeLeft = defaultTime;
+        let currentColor = INITIAL_PRESET.color;
+        let timerMode = INITIAL_PRESET.isBreak ? 'break' : 'focus';
+        let currentModeName = INITIAL_PRESET.name;
+
+        let isRunning = false;
+        let currentTaskId = null;
+        
+        let userFocusSettings = {
+            duration: INITIAL_PRESET.duration,
+            color: INITIAL_PRESET.color
+        };
+
+        let consecutivePomodoros = 0;
+        let longBreakInterval = 4;
+        let longBreakDuration = 20;
+        let shortBreakDuration = 5;
+
+        const timerDisplay = document.getElementById('timer');
+        const startBtn = document.getElementById('btn-start');
+        const pauseBtn = document.getElementById('btn-pause');
+        const resetBtn = document.getElementById('btn-reset');
+        const taskDisplay = document.getElementById('current-task-display');
+        const customInput = document.getElementById('custom-minutes');
+        const cycleCountSpan = document.getElementById('cycle-count');
+        const cycleTotalSpan = document.getElementById('cycle-total');
+        const turboModeCheckbox = document.getElementById('turbo-mode');
+
+        let breakModal = null;
+        let infoModal = null;
+
+        try {
+            breakModal = new bootstrap.Modal(document.getElementById('breakModal'));
+            infoModal = new bootstrap.Modal(document.getElementById('infoModal'));
+        } catch (e) { console.error(e); }
+
+        const taskListEl = document.getElementById('sortable-list');
+        if (taskListEl) {
+            new Sortable(taskListEl, {
+                animation: 150,
+                handle: '.drag-handle',
+                ghostClass: 'sortable-ghost',
+                dragClass: 'sortable-drag',
+                onEnd: function (evt) {
+                    const itemEls = taskListEl.querySelectorAll('.task-item');
+                    const newOrder = Array.from(itemEls).map(el => el.getAttribute('data-id'));
+                    fetch('/tasks/reorder', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ order: newOrder })
+                    }).catch(err => console.error("排序更新失敗", err));
+                }
+            });
+        }
+
+        function showInfo(message, title="提示") {
+            if (infoModal) {
+                document.getElementById('infoModalTitle').textContent = title;
+                document.getElementById('infoModalBody').textContent = message;
+                infoModal.show();
+            }
+        }
+
+        const settingLongInterval = document.getElementById('setting-long-interval');
+        const settingLongDuration = document.getElementById('setting-long-duration');
+        const settingShortDuration = document.getElementById('setting-short-duration');
+
+        function updateSettings() {
+            longBreakInterval = parseInt(settingLongInterval.value) || 4;
+            longBreakDuration = parseInt(settingLongDuration.value) || 20;
+            shortBreakDuration = parseInt(settingShortDuration.value) || 5;
+            cycleTotalSpan.textContent = longBreakInterval;
+            if (consecutivePomodoros >= longBreakInterval) {
+                consecutivePomodoros = 0;
+                updateCycleDisplay();
+            }
+        }
+
+        [settingLongInterval, settingLongDuration, settingShortDuration].forEach(input => {
+            if(input) input.addEventListener('change', updateSettings);
+        });
+
+        if(turboModeCheckbox) {
+            turboModeCheckbox.addEventListener('change', function() {
+                if (isRunning) {
+                    pauseTimer();
+                    startTimer();
+                }
+            });
+        }
+
+        function updateCycleDisplay() {
+            if(cycleCountSpan) cycleCountSpan.textContent = consecutivePomodoros;
+        }
+
+        function formatTime(seconds) {
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            return `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+        }
+
+        function updateDisplay() {
+            timerDisplay.textContent = formatTime(timeLeft);
+            timerDisplay.style.color = currentColor; 
+            document.title = `${formatTime(timeLeft)} - ${currentModeName}`;
+        }
+
+        window.manualSetTime = function(minutes, mode, color, name) {
+            if (isRunning) {
+                pauseTimer();
+            }
+            if (mode === 'focus') {
+                userFocusSettings = { duration: minutes, color: color };
+            }
+            setTimerInternal(minutes, mode, color, name || (mode === 'focus' ? '專注' : '休息'));
+        };
+
+        window.setCustomTime = function() {
+            const val = parseInt(customInput.value);
+            if (val && val > 0) {
+                window.manualSetTime(val, 'focus', '#dc3545', '自訂專注');
+            } else {
+                customInput.value = defaultTime / 60;
+            }
+        };
+
+        function setTimerInternal(minutes, mode, color, name) {
+            defaultTime = minutes * 60;
+            timeLeft = defaultTime;
+            timerMode = mode;
+            currentColor = color || '#333';
+            currentModeName = name;
+            
+            customInput.value = minutes;
+            updateDisplay();
+            startBtn.disabled = false;
+            pauseBtn.disabled = true;
+        }
+
+        function startTimer() {
+            if (isRunning) return;
+            isRunning = true;
+            startBtn.disabled = true;
+            pauseBtn.disabled = false;
+
+            const isTurbo = turboModeCheckbox && turboModeCheckbox.checked;
+            const intervalTime = isTurbo ? 10 : 1000;
+
+            timerInterval = setInterval(() => {
+                timeLeft--;
+                updateDisplay();
+                if (timeLeft <= 0) {
+                    finishTimer();
+                }
+            }, intervalTime);
+        }
+
+        function pauseTimer() {
+            clearInterval(timerInterval);
+            isRunning = false;
+            startBtn.disabled = false;
+            pauseBtn.disabled = true;
+        }
+
+        function resetTimer() {
+            pauseTimer();
+            timeLeft = defaultTime;
+            updateDisplay();
+        }
+
+        async function finishTimer() {
+            pauseTimer();
+
+            if (timerMode === 'focus') {
+                if (currentTaskId) {
+                    try {
+                        const response = await fetch(`/tasks/${currentTaskId}/increment`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' }
+                        });
+                        if (response.ok) {
+                            const data = await response.json();
+                            const countSpan = document.getElementById(`pomodoro-count-${currentTaskId}`);
+                            if (countSpan) countSpan.textContent = data.new_count;
+                        }
+                    } catch (error) { console.error(error); }
+                }
+
+                const messages = [
+                    "好棒！越努力越幸運！",
+                    "堅持就是成功的基石！",
+                    "休息是為了走更長遠的路！",
+                    "每一次專注都是進步！",
+                    "你做得很好，給自己拍拍手！",
+                    "保持專注，夢想就在前方！",
+                    "專注當下，成就未來！",
+                    "優秀是一種習慣，而你正在養成！",
+                    "太棒了！又完成了一個番茄鐘！"
+                ];
+                const randomMsg = messages[Math.floor(Math.random() * messages.length)];
+                const msgEl = document.getElementById('motivational-message');
+                if(msgEl) msgEl.textContent = randomMsg;
+
+                consecutivePomodoros++;
+                updateCycleDisplay();
+
+                let nextBreakTime = shortBreakDuration;
+                let nextBreakType = "短休息";
+                let nextBreakColor = '#198754'; 
+
+                if (consecutivePomodoros >= longBreakInterval) {
+                    nextBreakTime = longBreakDuration;
+                    nextBreakType = "長休息";
+                    nextBreakColor = '#0d6efd';
+                    consecutivePomodoros = 0;
+                    updateCycleDisplay();
+                }
+
+                document.getElementById('next-break-type').textContent = nextBreakType;
+                document.getElementById('next-break-time').textContent = nextBreakTime;
+                
+                window.pendingBreakSettings = {
+                    duration: nextBreakTime,
+                    color: nextBreakColor,
+                    name: nextBreakType
+                };
+
+                if(breakModal) breakModal.show();
+            } 
+            else {
+                showInfo("休息時間結束！準備開始下一個番茄鐘吧！");
+                setTimerInternal(userFocusSettings.duration, 'focus', userFocusSettings.color, '專注'); 
+            }
+        }
+
+        window.confirmStartBreak = function() {
+            if(breakModal) breakModal.hide();
+            const s = window.pendingBreakSettings;
+            setTimerInternal(s.duration, 'break', s.color, s.name);
+            startTimer();
+        };
+
+        window.skipBreak = function() {
+            setTimerInternal(userFocusSettings.duration, 'focus', userFocusSettings.color, '專注');
+        };
+
+        window.setFocusTask = function(id, title) {
+            currentTaskId = id;
+            taskDisplay.innerHTML = `<span class="badge" style="background-color: ${userFocusSettings.color}">正在專注：${title}</span>`;
+            setTimerInternal(userFocusSettings.duration, 'focus', userFocusSettings.color, '專注');
+        };
+
+        window.toggleTask = async function(id, isChecked) {
+            try {
+                await fetch(`/tasks/${id}/toggle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const row = document.querySelector(`.task-item[data-id="${id}"]`);
+                if(row) {
+                    if (isChecked) {
+                        row.classList.add('completed');
+                    } else {
+                        row.classList.remove('completed');
+                    }
+                }
+            } catch (error) { console.error(error); }
+        };
+
+        window.confirmDelete = function() {
+            try { return confirm('確定要刪除嗎？'); } catch (e) { return true; }
+        };
+
+        if(startBtn) startBtn.addEventListener('click', startTimer);
+        if(pauseBtn) pauseBtn.addEventListener('click', pauseTimer);
+        if(resetBtn) resetBtn.addEventListener('click', resetTimer);
+
+        updateSettings();
+        updateDisplay();
+    });
+</script>
+
+</body>
+</html>
